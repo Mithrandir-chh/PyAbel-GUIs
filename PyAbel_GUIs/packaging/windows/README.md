@@ -6,16 +6,16 @@ backend.
 
 ## Native build
 
-Install 64-bit Python 3.11 and Microsoft C++ Build Tools, open PowerShell in the
-repository root, and run:
+Install 64-bit Python 3.12, open PowerShell in the repository root, and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File PyAbel_GUIs\packaging\windows\build_windows_app.ps1
 ```
 
 The script creates an isolated environment, installs pinned dependencies
-(the same library versions as the macOS build), compiles the Cython extension
-with MSVC, and packages the program. It then runs the packaged backend,
+(the same library versions as the macOS build), and packages the program. PyAbel's
+official Windows package already contains the compiled backend, so no C compiler
+is needed. It then runs the packaged backend,
 transform, and GUI smoke tests — the last also checks that both control panels
 scroll — and reruns all three from a fresh extraction of the ZIP archive. Its
 outputs are:

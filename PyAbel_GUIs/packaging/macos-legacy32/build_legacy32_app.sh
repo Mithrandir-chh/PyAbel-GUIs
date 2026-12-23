@@ -87,9 +87,12 @@ export PYINSTALLER_CONFIG_DIR="$REPO_ROOT/.build/pyinstaller-legacy32"
 export MPLCONFIGDIR="$REPO_ROOT/.build/matplotlib-legacy32"
 export XDG_CACHE_HOME="$REPO_ROOT/.build/xdg-legacy32"
 
-find "$REPO_ROOT/abel/lib" -maxdepth 1 -type f -name 'direct*.so' -delete
-"${PYTHON[@]}" setup.py build_ext --inplace --force
-DIRECT_EXTENSION="$(find "$REPO_ROOT/abel/lib" -maxdepth 1 -type f -name 'direct*.so' -print -quit)"
+# PyAbel publishes no i386 wheel, so compile its official source release here.
+# Without build isolation, its setup.py finds the pinned NumPy and Cython.
+"${PYTHON[@]}" -m pip install --disable-pip-version-check --force-reinstall \
+    --no-deps --no-cache-dir --no-build-isolation --no-binary=PyAbel PyAbel==0.9.1
+SITE_PACKAGES="$("${PYTHON[@]}" -c 'import site; print(site.getsitepackages()[0])')"
+DIRECT_EXTENSION="$(find "$SITE_PACKAGES/abel/lib" -maxdepth 1 -type f -name 'direct*.so' -print -quit)"
 if [[ -z "$DIRECT_EXTENSION" ]] || ! file "$DIRECT_EXTENSION" | grep -q 'i386'; then
     echo "The Cython direct backend is not an i386 Mach-O binary." >&2
     exit 1
@@ -111,7 +114,6 @@ if not ok:
     raise SystemExit(1)
 PY
 
-PYABEL_BUILD_SITE_PACKAGES="$("${PYTHON[@]}" -c 'import site; print(site.getsitepackages()[0])')" \
 PYTHONPATH="$PYINSTALLER_SOURCE" \
 "${PYTHON[@]}" -m PyInstaller \
     --noconfirm \

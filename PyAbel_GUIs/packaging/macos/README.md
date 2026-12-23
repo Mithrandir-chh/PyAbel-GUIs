@@ -11,10 +11,16 @@ Build from the repository root:
 ./PyAbel_GUIs/packaging/macos/build_macos_app.sh
 ```
 
+The script fetches everything it needs into `.build/`. That includes its own
+Python 3.12 from conda-forge, which requires Conda. To use another Python 3.12,
+such as one from python.org, set `PYABEL_BUILD_PYTHON` to its path. Homebrew's
+Python is rejected because an application built with it would open only on the
+macOS version it was built on or newer.
+
 The finished application is written to `dist/PyAbel Studio.app`, and the
 canonical signed distributable is `dist/PyAbel-Studio-macOS-arm64.zip`. The
 build performs a numerical Cython-versus-Python backend comparison, executes
-all 11 bundled inversion methods, constructs both GUI workspaces and exercises
+every inversion method the GUI offers, constructs both GUI workspaces and exercises
 their bridge, radius selection, and 3D dot-cloud export as glTF at the default
 sphere size,
 and then reruns every

@@ -35,7 +35,7 @@ PYABEL_LEGACY_PYTHON=/path/to/universal/python3 \
 ```
 
 The script forces every Python command through `arch -i386`, compiles a custom
-32-bit PyInstaller bootloader, builds the Cython backend as i386, scans every
+32-bit PyInstaller bootloader, compiles PyAbel's official source release as i386, scans every
 Mach-O file in the finished bundle, and runs backend, transform, and GUI smoke
 tests. It refuses to package if any native binary lacks an i386 slice.
 

@@ -3,8 +3,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-BUILD_ENV="$REPO_ROOT/.build/macos-venv"
-BASE_PYTHON="${PYABEL_BUILD_PYTHON:-/opt/anaconda3/bin/python}"
+BUILD_ENV="$REPO_ROOT/.build/macos-venv-py312"
+PORTABLE_PYTHON="$REPO_ROOT/.build/macos-python"
+BASE_PYTHON="${PYABEL_BUILD_PYTHON:-$PORTABLE_PYTHON/bin/python}"
 OUTPUT_DIR="$REPO_ROOT/dist"
 OUTPUT_APP="$OUTPUT_DIR/PyAbel Studio.app"
 OUTPUT_ZIP="$OUTPUT_DIR/PyAbel-Studio-macOS-arm64.zip"
@@ -31,30 +32,58 @@ if [[ "$(uname -m)" != "arm64" ]]; then
     echo "This first macOS build targets Apple silicon (arm64)." >&2
     exit 1
 fi
+
+mkdir -p "$REPO_ROOT/.build"
+if [[ ! -x "$BASE_PYTHON" && -z "${PYABEL_BUILD_PYTHON:-}" ]]; then
+    CONDA="${CONDA_EXE:-$(command -v conda || echo /opt/anaconda3/bin/conda)}"
+    if [[ ! -x "$CONDA" ]]; then
+        echo "A portable Python 3.12 is needed to build the application." >&2
+        echo "Install it from python.org and set PYABEL_BUILD_PYTHON to it," >&2
+        echo "or install Conda and rerun this script." >&2
+        exit 1
+    fi
+    echo "Creating a portable Python 3.12 in $PORTABLE_PYTHON"
+    export CONDA_PKGS_DIRS="$REPO_ROOT/.build/conda-pkgs"
+    conda_create=("$CONDA" create --yes --quiet --prefix "$PORTABLE_PYTHON"
+                  --override-channels --channel conda-forge python=3.12)
+    # Older Conda installations can have a broken default solver.
+    "${conda_create[@]}" || CONDA_SOLVER=classic "${conda_create[@]}"
+fi
 if [[ ! -x "$BASE_PYTHON" ]]; then
     echo "Python was not found at $BASE_PYTHON" >&2
-    echo "Set PYABEL_BUILD_PYTHON to a Python 3.11 executable." >&2
     exit 1
 fi
 
-mkdir -p "$REPO_ROOT/.build"
+# An application inherits the minimum macOS version of the Python inside it.
+# Homebrew builds Python only for the current macOS, so reject it here.
+"$BASE_PYTHON" - <<'PY'
+import sys
+import sysconfig
+
+if sys.version_info[:2] != (3, 12):
+    sys.exit(f"Python 3.12 is required, not {sys.version.split()[0]}.")
+minimum = int(sysconfig.get_platform().split("-")[1].split(".")[0])
+if minimum > 12:
+    sys.exit(f"This Python only runs on macOS {minimum} or newer, and so would "
+             "the application. Use Python from python.org or Conda.")
+PY
+
 if [[ ! -x "$BUILD_ENV/bin/python" ]]; then
     "$BASE_PYTHON" -m venv "$BUILD_ENV"
 fi
-
 if grep -q '^include-system-site-packages = true' "$BUILD_ENV/pyvenv.cfg"; then
     echo "The packaging environment must not expose global site-packages." >&2
     echo "Recreate $BUILD_ENV without --system-site-packages." >&2
     exit 1
 fi
 
-"$BUILD_ENV/bin/python" -m pip install \
-    --requirement "$SCRIPT_DIR/requirements-build.txt"
+# Ready-made wheels only: PyAbel's contains the compiled direct backend, and no
+# package can run its own build script on this machine.
+"$BUILD_ENV/bin/python" -m pip install --disable-pip-version-check \
+    --only-binary=:all: --requirement "$SCRIPT_DIR/requirements-build.txt"
 
 cd "$REPO_ROOT"
-BUILD_TOOLS_SITE="$($BUILD_ENV/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
-PYTHONPATH="$BUILD_TOOLS_SITE" "$BASE_PYTHON" setup.py build_ext --inplace --force
-PYTHONPATH="$BUILD_TOOLS_SITE" "$BASE_PYTHON" - <<'PY'
+"$BUILD_ENV/bin/python" - <<'PY'
 from PyAbel_GUIs.PyAbel_Application import verify_cython_backend
 
 ok, detail = verify_cython_backend()
@@ -63,7 +92,6 @@ if not ok:
     raise SystemExit(1)
 PY
 
-PYABEL_BUILD_SITE_PACKAGES="$($BASE_PYTHON -c 'import site; print(site.getsitepackages()[0])')" \
 "$BUILD_ENV/bin/python" -m PyInstaller \
     --noconfirm \
     --clean \

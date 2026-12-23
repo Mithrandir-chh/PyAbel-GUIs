@@ -22,9 +22,9 @@ FloatArray = NDArray[np.float64]
 # both spellings have to work.
 _trapezoid = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
 
-# Public methods supported by the bundled PyAbel code, including the
-# Nestor-Olsen method introduced on the upstream 0.10 development branch.
-TRANSFORM_METHODS: Tuple[str, ...] = (
+# Inverse methods the GUI supports. Nestor-Olsen is newer than PyAbel 0.9.1, so
+# it is offered only when the installed PyAbel provides it.
+_SUPPORTED_METHODS: Tuple[str, ...] = (
     "basex",
     "daun",
     "direct",
@@ -36,6 +36,11 @@ TRANSFORM_METHODS: Tuple[str, ...] = (
     "rbasex",
     "three_point",
     "two_point",
+)
+TRANSFORM_METHODS: Tuple[str, ...] = tuple(
+    method
+    for method in _SUPPORTED_METHODS
+    if method != "nestorolsen" or hasattr(abel, "nestorolsen")
 )
 
 # Only these methods implement regularization. Other methods must not receive

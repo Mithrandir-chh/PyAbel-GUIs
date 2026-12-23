@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "PyAbel-GUIs"
+dynamic = ["version"]
+description = "PyAbel Studio, an unofficial graphical interface for the PyAbel package"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE.txt"]
+requires-python = ">=3.11"
+dependencies = [
+    # Pinned exactly so that a PyAbel update cannot change results unnoticed.
+    # Keep in step with PyAbel_GUIs/packaging/*/requirements-build.txt.
+    "PyAbel==0.9.1",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[project.scripts]
+pyabel-studio = "PyAbel_GUIs.__main__:main"
+
+[project.urls]
+Repository = "https://github.com/Mithrandir-chh/PyAbel-GUIs"
+PyAbel = "https://github.com/PyAbel/PyAbel"
+
+[tool.setuptools]
+packages = ["PyAbel_GUIs", "PyAbel_GUIs.called_functions"]
+
+[tool.setuptools.dynamic]
+version = { attr = "PyAbel_GUIs.__version__" }

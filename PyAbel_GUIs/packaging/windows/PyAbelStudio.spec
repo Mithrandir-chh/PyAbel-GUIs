@@ -1,20 +1,23 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller recipe for the native Windows x64 PyAbel Studio app."""
 
-import os
+from importlib.util import find_spec
 from pathlib import Path
-import sysconfig
+import sys
+
+from PyInstaller.utils.hooks import copy_metadata
 
 
 PACKAGING_DIR = Path(SPEC).resolve().parents[1]
 REPO_ROOT = PACKAGING_DIR.parents[1]
-APP_VERSION = "0.9.1"
-SYSTEM_SITE_PACKAGES = Path(
-    os.environ.get(
-        "PYABEL_BUILD_SITE_PACKAGES",
-        sysconfig.get_path("purelib"),
+sys.path.insert(0, str(REPO_ROOT))
+
+from PyAbel_GUIs import __version__ as APP_VERSION  # noqa: E402
+
+if find_spec("abel.lib.direct") is None:
+    raise RuntimeError(
+        "The installed PyAbel has no compiled abel.lib.direct extension."
     )
-)
 
 datas = [
     (
@@ -22,19 +25,8 @@ datas = [
         "PyAbel_GUIs",
     ),
 ]
-datas += [
-    (str(path), "abel/tests/data")
-    for path in (REPO_ROOT / "abel" / "tests" / "data").glob("*")
-    if path.is_file()
-]
-
-direct_extensions = list((REPO_ROOT / "abel" / "lib").glob("direct*.pyd"))
-if len(direct_extensions) != 1:
-    raise RuntimeError(
-        "Expected exactly one compiled Windows abel.lib.direct extension; "
-        f"found {direct_extensions}"
-    )
-binaries = [(str(direct_extensions[0]), "abel/lib")]
+# PyAbel's MIT license requires its notice to accompany every copy.
+datas += copy_metadata("PyAbel")
 
 # Master_GUI_2.0.py is bundled as data and loaded by path, so PyInstaller
 # cannot see its imports.
@@ -49,8 +41,8 @@ hiddenimports = [
 
 a = Analysis(
     [str(PACKAGING_DIR / "PyAbel_Studio.py")],
-    pathex=[str(REPO_ROOT), str(SYSTEM_SITE_PACKAGES)],
-    binaries=binaries,
+    pathex=[str(REPO_ROOT)],
+    binaries=[],
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],

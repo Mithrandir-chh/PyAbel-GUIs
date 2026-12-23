@@ -79,13 +79,14 @@ EXPECTED_METHODS = {
     "direct",
     "hansenlaw",
     "linbasex",
-    "nestorolsen",
     "onion_bordas",
     "onion_peeling",
     "rbasex",
     "three_point",
     "two_point",
 }
+if hasattr(abel, "nestorolsen"):  # newer than PyAbel 0.9.1
+    EXPECTED_METHODS.add("nestorolsen")
 
 
 @pytest.fixture(scope="session")
@@ -121,7 +122,7 @@ def transform_basis(tmp_path_factory):
         abel.transform.set_basis_dir(previous, make=False)
 
 
-def test_transform_inventory_matches_current_pyabel():
+def test_transform_inventory_matches_installed_pyabel():
     assert set(TRANSFORM_METHODS) == EXPECTED_METHODS
 
 

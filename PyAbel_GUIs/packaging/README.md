@@ -1,8 +1,8 @@
 # PyAbel Studio standalone packages
 
 PyAbel Studio combines the Image Generator and the analysis GUI in one window.
-To run it from a source checkout, use `python -m PyAbel_GUIs.PyAbel_Application`
-from the repository root.
+To install and run it without building an application, see the main
+[README](../../README.md).
 
 Run each builder from the repository root; outputs are written to `dist/`.
 
@@ -16,8 +16,11 @@ has its own native, self-testing builder:
 | Windows 10/11 x64 | `windows/build_windows_app.ps1` | `PyAbel-Studio-Windows-x64.zip` |
 | Legacy macOS i386 (10.9–10.14) | `macos-legacy32/build_legacy32_app.sh` | `PyAbel-Studio-macOS-i386.zip` |
 
-Every builder compiles and tests the Cython direct backend and runs all exposed
-Abel transform methods. The GUI smoke test also checks the generator/analysis
+PyAbel comes from its official release, at the version pinned in each
+`requirements-build.txt`. Change it there and in `pyproject.toml` together.
+
+Every builder tests PyAbel's compiled direct backend and runs all exposed Abel
+transform methods. The GUI smoke test also checks the generator/analysis
 bridge, that both control panels scroll, the coordinated result layout, radius
 selection, and the 3D model export.
 

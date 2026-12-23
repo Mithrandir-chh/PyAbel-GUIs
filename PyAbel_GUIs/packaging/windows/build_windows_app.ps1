@@ -11,7 +11,7 @@ if ($env:OS -ne "Windows_NT") {
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $RepoRoot = (Resolve-Path (Join-Path $ScriptDir "..\..\..")).Path
-$BuildEnv = Join-Path $RepoRoot ".build\windows-venv"
+$BuildEnv = Join-Path $RepoRoot ".build\windows-venv-py312"
 $OutputDir = Join-Path $RepoRoot "dist"
 $OutputApp = Join-Path $OutputDir "PyAbel Studio-Windows-x64"
 $OutputZip = Join-Path $OutputDir "PyAbel-Studio-Windows-x64.zip"
@@ -42,7 +42,7 @@ function Invoke-PackagedCheck {
 New-Item -ItemType Directory -Force -Path (Join-Path $RepoRoot ".build") | Out-Null
 if (-not (Test-Path (Join-Path $BuildEnv "Scripts\python.exe"))) {
     if ($Python -eq "py") {
-        & py -3.11-64 -m venv $BuildEnv
+        & py -3.12-64 -m venv $BuildEnv
     } else {
         & $Python -m venv $BuildEnv
     }
@@ -54,14 +54,15 @@ if (-not (Test-Path (Join-Path $BuildEnv "Scripts\python.exe"))) {
 $BuildPython = Join-Path $BuildEnv "Scripts\python.exe"
 & $BuildPython -c (
     "import struct, sys; " +
-    "assert sys.version_info[:2] == (3, 11), sys.version; " +
+    "assert sys.version_info[:2] == (3, 12), sys.version; " +
     "assert struct.calcsize('P') == 8, 'A 64-bit Python is required'"
 )
 if ($LASTEXITCODE -ne 0) {
-    throw "The build environment must use 64-bit Python 3.11."
+    throw "The build environment must use 64-bit Python 3.12."
 }
 
-& $BuildPython -m pip install --disable-pip-version-check `
+# Ready-made wheels only: PyAbel's contains the compiled direct backend.
+& $BuildPython -m pip install --disable-pip-version-check --only-binary=:all: `
     --requirement (Join-Path $ScriptDir "requirements-build.txt")
 if ($LASTEXITCODE -ne 0) {
     throw "Dependency installation failed."
@@ -69,28 +70,18 @@ if ($LASTEXITCODE -ne 0) {
 
 Push-Location $RepoRoot
 try {
-    Get-ChildItem (Join-Path $RepoRoot "abel\lib") -Filter "direct*.pyd" `
-        -ErrorAction SilentlyContinue | Remove-Item -Force
-    & $BuildPython setup.py build_ext --inplace --force
-    if ($LASTEXITCODE -ne 0) {
-        throw "The Cython direct backend failed to compile."
-    }
-
     & $BuildPython -c (
         "from PyAbel_GUIs.PyAbel_Application import verify_cython_backend; " +
         "ok, detail = verify_cython_backend(); print(detail); " +
         "assert ok, detail"
     )
     if ($LASTEXITCODE -ne 0) {
-        throw "The compiled Cython backend did not pass validation."
+        throw "PyAbel's compiled backend did not pass validation."
     }
 
     $env:PYINSTALLER_CONFIG_DIR = Join-Path $RepoRoot ".build\pyinstaller-windows"
     $env:MPLCONFIGDIR = Join-Path $RepoRoot ".build\matplotlib-windows"
     $env:XDG_CACHE_HOME = Join-Path $RepoRoot ".build\xdg-windows"
-    $env:PYABEL_BUILD_SITE_PACKAGES = (& $BuildPython -c (
-        "import sysconfig; print(sysconfig.get_path('purelib'))"
-    )).Trim()
 
     New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
     & $BuildPython -m PyInstaller --noconfirm --clean `
